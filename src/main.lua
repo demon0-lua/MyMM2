@@ -1,4 +1,8 @@
 local Hub = {}
+local UIS = game:GetService("UserInputService")
+local player = game.Players.LocalPlayer
+local isAiming = false
+local aimMode = ""
 
 function Hub:LoadUI()
     local ScreenGui = Instance.new("ScreenGui")
@@ -22,7 +26,7 @@ function Hub:LoadUI()
     KnifeBtn.Size = UDim2.new(0.9, 0, 0, 30)
     KnifeBtn.Position = UDim2.new(0.05, 0, 0, 40)
     KnifeBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-    KnifeBtn.Text = "Silent Aim (Knife)"
+    KnifeBtn.Text = "Включить режим Нож"
     KnifeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
     
     local GunBtn = Instance.new("TextButton")
@@ -30,7 +34,7 @@ function Hub:LoadUI()
     GunBtn.Size = UDim2.new(0.9, 0, 0, 30)
     GunBtn.Position = UDim2.new(0.05, 0, 0, 80)
     GunBtn.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
-    GunBtn.Text = "Silent Aim (Gun)"
+    GunBtn.Text = "Включить режим Пистолет"
     GunBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
     
     local SpeedBtn = Instance.new("TextButton")
@@ -41,43 +45,58 @@ function Hub:LoadUI()
     SpeedBtn.Text = "Speed Hack"
     SpeedBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 
-    KnifeBtn.MouseButton1Click:Connect(function() Hub:KnifeAim() end)
-    GunBtn.MouseButton1Click:Connect(function() Hub:GunAim() end)
+    -- Привязка кнопок
+    KnifeBtn.MouseButton1Click:Connect(function() aimMode = "Knife" print("Режим: Нож") end)
+    GunBtn.MouseButton1Click:Connect(function() aimMode = "Gun" print("Режим: Пистолет") end)
     SpeedBtn.MouseButton1Click:Connect(function() Hub:SpeedHack() end)
-end
 
-function Hub:KnifeAim()
-    local UIS = game:GetService("UserInputService")
-    local player = game.Players.LocalPlayer
-    UIS.InputBegan:Connect(function(input)
-        if input.KeyCode == Enum.KeyCode.Q then
-            for _, p in pairs(game.Players:GetPlayers()) do
-                if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
-                    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-                        player.Character.HumanoidRootPart.CFrame = p.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
-                    end
-                    break
-                end
-            end
+    -- Скрытие по G
+    local isOpen = true
+    UIS.InputBegan:Connect(function(input, gameProcessed)
+        if not gameProcessed and input.KeyCode == Enum.KeyCode.G then
+            isOpen = not isOpen
+            Frame.Visible = isOpen
         end
     end)
 end
 
-function Hub:GunAim()
-    local player = game.Players.LocalPlayer
-    local camera = workspace.CurrentCamera
-    game:GetService("RunService").RenderStepped:Connect(function()
+-- Отслеживание зажатия ЛКМ
+UIS.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+        if aimMode == "Knife" or aimMode == "Gun" then
+            isAiming = true
+        end
+    end
+end)
+
+UIS.InputEnded:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.UserInputType == Enum.UserInputType.MouseButton1 then
+        isAiming = false
+    end
+end)
+
+-- Логика работы прицела (выполняется каждый кадр)
+game:GetService("RunService").RenderStepped:Connect(function()
+    if isAiming then
         for _, p in pairs(game.Players:GetPlayers()) do
-            if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
-                camera.CFrame = CFrame.new(camera.CFrame.Position, p.Character.Head.Position)
+            if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                if aimMode == "Knife" then
+                    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                        player.Character.HumanoidRootPart.CFrame = p.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 2)
+                    end
+                elseif aimMode == "Gun" then
+                    local head = p.Character:FindFirstChild("Head")
+                    if head then
+                        workspace.CurrentCamera.CFrame = CFrame.new(workspace.CurrentCamera.CFrame.Position, head.Position)
+                    end
+                end
                 break
             end
         end
-    end)
-end
+    end
+end)
 
 function Hub:SpeedHack()
-    local player = game.Players.LocalPlayer
     task.spawn(function()
         while task.wait(0.1) do
             if player.Character and player.Character:FindFirstChild("Humanoid") then
